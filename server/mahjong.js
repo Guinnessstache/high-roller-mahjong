@@ -50,6 +50,7 @@ export class Table {
     this.lastResults = null;
     this.gameResults = null;
     this.events = [];
+    this.seatPoints = []; // points left behind in an empty seat mid-game, for whoever sits next
   }
 
   // ---------- seating ----------
@@ -62,7 +63,14 @@ export class Table {
   stand(seat) {
     const p = this.seats[seat];
     if (!p) return;
-    if (p.inHand && this.inProgress()) { p.ghost = true; p.leaving = true; return; } // auto-played until the hand ends
+    // Auto-played until the hand is over and its results have been shown.
+    if (p.inHand) { p.ghost = true; p.leaving = true; return; }
+    this.vacate(seat);
+  }
+
+  // Points belong to the seat for the length of a game, so nobody can dodge a loss by leaving.
+  vacate(seat) {
+    if (this.gameActive) this.seatPoints[seat] = this.seats[seat].points;
     this.seats[seat] = null;
   }
 
@@ -86,6 +94,7 @@ export class Table {
     this.dealer = this.firstDealer;
     this.roundWind = 0;
     this.handsThisGame = 0;
+    this.seatPoints = [];
     for (const p of this.seats) if (p) p.points = startingPoints;
     this.emit('newGame', { dealer: this.dealer });
   }
@@ -474,7 +483,7 @@ export class Table {
       const p = this.seats[i];
       if (!p) continue;
       p.inHand = false;
-      if (p.leaving) this.seats[i] = null;
+      if (p.leaving) this.vacate(i);
     }
     this.phase = 'idle';
     this.lastDiscard = null;

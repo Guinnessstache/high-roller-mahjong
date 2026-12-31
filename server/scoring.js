@@ -95,7 +95,7 @@ export function scoreHand(ctx) {
   const candidates = [];
 
   if (melds.length === 0 && isThirteenOrphans(c)) {
-    candidates.push(finish(ctx, rules, [{ name: 'Thirteen Orphans', limit: true }], 'thirteenOrphans'));
+    candidates.push(finish(ctx, rules, [{ name: 'Thirteen Orphans', limit: true }, ...openingLimits(ctx)], 'thirteenOrphans'));
   }
   if (melds.length === 0 && rules.sevenPairs && isSevenPairs(c)) {
     candidates.push(scoreSevenPairs(ctx, rules, c));
@@ -109,7 +109,8 @@ export function scoreHand(ctx) {
     }
   }
   if (!candidates.length) return null;
-  candidates.sort((a, b) => b.faan - a.faan || b.items.length - a.items.length);
+  // Same faan: prefer reading it as a limit hand, then the split with more to show.
+  candidates.sort((a, b) => b.faan - a.faan || b.limit - a.limit || b.items.length - a.items.length);
   return candidates[0];
 }
 
@@ -138,12 +139,22 @@ function situationItems(ctx) {
   return items;
 }
 
+// Wins before play really starts: limit hands whatever the shape.
+function openingLimits(ctx) {
+  const l = [];
+  if (ctx.heavenly) l.push({ name: 'Heavenly Hand', limit: true });
+  if (ctx.earthly) l.push({ name: 'Earthly Hand', limit: true });
+  return l;
+}
+
 function scoreSevenPairs(ctx, rules, c) {
   const items = [{ name: 'Seven Pairs', faan: 4 }];
   const kinds = [];
   c.forEach((n, k) => { if (n) kinds.push(k); });
   addSuitItems(items, kinds);
-  if (kinds.every(isHonor)) return finish(ctx, rules, [{ name: 'All Honors', limit: true }], 'sevenPairs');
+  const limits = openingLimits(ctx);
+  if (kinds.every(isHonor)) limits.push({ name: 'All Honors', limit: true });
+  if (limits.length) return finish(ctx, rules, limits, 'sevenPairs');
   items.push({ name: 'Concealed Hand', faan: 1 });
   items.push(...situationItems(ctx), ...bonusItems(ctx, rules));
   return finish(ctx, rules, items, 'sevenPairs');
@@ -174,9 +185,7 @@ function scoreStandard(ctx, rules, d, winGroup) {
   for (const s of sets) { if (s.type === 'chow') kinds.push(s.tile, s.tile + 1, s.tile + 2); else kinds.push(s.tile); }
   const fullyConcealed = melds.every((m) => m.concealed);
 
-  const limits = [];
-  if (ctx.heavenly) limits.push({ name: 'Heavenly Hand', limit: true });
-  if (ctx.earthly) limits.push({ name: 'Earthly Hand', limit: true });
+  const limits = openingLimits(ctx);
   const windPungs = pungs.filter((s) => isWind(s.tile)).length;
   if (windPungs === 4) limits.push({ name: 'Great Four Winds', limit: true });
   else if (windPungs === 3 && isWind(pair)) limits.push({ name: 'Small Four Winds', limit: true });

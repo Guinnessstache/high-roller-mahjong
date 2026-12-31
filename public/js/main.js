@@ -67,7 +67,7 @@ const world = new World($('scene'), quality);
 const sfx = new Sound();
 if (local.get('hr_dev_output')) sfx.setOutput(local.get('hr_dev_output'));
 sfx.sfxOn = local.get('hr_sfx') !== '0';
-const app = { code: null, pid: null, room: null, state: null, lastTurnKey: '', sel: null, handKey: '', resultsKey: '' };
+const app = { code: null, pid: null, room: null, state: null, lastTurnKey: '', sel: null, selI: null, handKey: '', resultsKey: '' };
 
 const view = new GameView(world, {
   sfx,
@@ -80,8 +80,8 @@ view.onTimer = (info) => {
   const secs = Math.ceil(info.left / 1000);
   el.classList.remove('hidden');
   el.classList.toggle('mine', info.mine);
-  el.classList.toggle('warn', info.left < 10000 && info.left >= 5000);
-  el.classList.toggle('urgent', info.left < 5000);
+  el.classList.toggle('warn', !info.noClock && info.left < 10000 && info.left >= 5000);
+  el.classList.toggle('urgent', !info.noClock && info.left < 5000);
   el.querySelector('.tt-name').textContent = info.mine ? (info.claim ? 'Claim it?' : 'Your turn — discard a tile') : info.claim ? 'Waiting for claims…' : `${info.name} is thinking…`;
   el.querySelector('.tt-secs').textContent = info.noClock ? '' : `${secs}s`;
   el.querySelector('.tt-bar > div').style.width = info.noClock ? '100%' : `${(info.left / info.total) * 100}%`;
@@ -339,7 +339,18 @@ socket.on('connect_error', () => serverStatus.error());
 socket.on('connect', () => serverStatus.connected());
 socket.on('disconnect', () => serverStatus.lost());
 
+// On Steam the "server" is another player's PC. Everything but names is numbers and fixed words,
+// so strip markup from the rest before it can reach the page. (Names are escaped where shown.)
+const NAME_KEYS = new Set(['name', 'text']);
+function clean(v, key) {
+  if (typeof v === 'string') return NAME_KEYS.has(key) ? v : v.replace(/[<>"'&]/g, '');
+  if (Array.isArray(v)) return v.map((x) => clean(x));
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clean(x, k)]));
+  return v;
+}
+
 socket.on('room', (room) => {
+  room = clean(room);
   app.room = room;
   view.setRoom(room, app.pid);
   media.syncMembers(room.members);
@@ -352,12 +363,13 @@ socket.on('room', (room) => {
 });
 
 socket.on('state', (s) => {
+  s = clean(s);
   // Convert server deadline to local clock.
   s.deadline = s.deadline ? s.deadline - s.serverNow + Date.now() : 0;
   const wasMine = !!app.state?.you.legal;
   const prevHand = app.state?.table.handNumber;
   app.state = s;
-  if (prevHand !== s.table.handNumber) { app.sel = null; app.handKey = ''; }
+  if (prevHand !== s.table.handNumber) { select(null); app.handKey = ''; }
   view.applyState(s);
   view.rebindVideos(media.videoMap());
   if (!wasMine && s.you.legal) {
@@ -365,9 +377,12 @@ socket.on('state', (s) => {
     if (padStyle) pad.rumble(140, 0.4, 0.25);
   }
   updateHUD();
+  // Controller: when your turn starts, drop any leftover highlight so A does what the bar says.
+  if (!wasMine && s.you.legal && padStyle && padLayer()?.type === 'table') nav.clear();
 });
 
 socket.on('events', (events) => {
+  events = clean(events);
   view.handleEvents(events);
   for (const e of events) {
     if (e.type === 'win') {
@@ -404,7 +419,7 @@ function updateHUD() {
   // Status line
   const seated = t.seats.filter(Boolean).length;
   let status = '';
-  if (you.seat < 0) status = '\u{1F440} Watching — you’ll get a seat when a bot’s seat frees up';
+  if (you.seat < 0) status = '\u{1F440} Watching — press “Sit here” to take over a bot’s seat';
   else if (!room.running) status = you.isHost ? (seated < 4 ? 'Share the code, or add bots (Bots…) to fill the table' : 'Ready when you are — hit “Start game”') : 'Waiting for the host to start';
   else if (t.gameOver) status = 'Game over — a new game starts shortly';
   else if (t.phase === 'idle') status = seated < 4 ? 'Waiting for four players…' : 'Washing the tiles…';
@@ -463,9 +478,18 @@ function visibleCount(k) {
   for (const p of s.table.seats) {
     if (!p) continue;
     n += p.discards.filter((x) => x === k).length;
-    for (const m of p.melds) if (!(m.concealed && m.type === 'kong' && p.id !== app.pid)) n += m.tiles.filter((x) => x === k).length;
+    for (const m of p.melds) n += m.tiles.filter((x) => x === k).length;
   }
   return Math.min(4, n);
+}
+
+// On phones the panel sits right under the top bar, whose height changes as its text and
+// buttons wrap, so measure it instead of guessing.
+{
+  const bar = document.querySelector('#hud .top-left');
+  new ResizeObserver(() => {
+    if (bar.offsetHeight) $('hud').style.setProperty('--tp-top', `${bar.offsetTop + bar.offsetHeight + 6}px`);
+  }).observe(bar);
 }
 
 function renderTablePanel() {
@@ -535,6 +559,18 @@ function myTiles() {
   return { hand, drawn: null };
 }
 
+// The picked tile is a position in the rack, not just a kind, so a pair is two separate tiles.
+function rackOrder() { const { hand, drawn } = myTiles(); return drawn !== null ? [...hand, drawn] : hand; }
+function select(i) { app.selI = i; app.sel = i === null ? null : rackOrder()[i] ?? null; if (app.sel === null) app.selI = null; app.handKey = ''; }
+// After a draw or claim the rack shifts: follow the same tile, or let go of it.
+function syncSelection() {
+  if (app.sel === null || app.sel === undefined) { app.sel = null; app.selI = null; return; }
+  const order = rackOrder();
+  if (order[app.selI] === app.sel) return;
+  const i = order.indexOf(app.sel);
+  if (i < 0) { app.sel = null; app.selI = null; } else app.selI = i;
+}
+
 function renderHand() {
   const s = app.state;
   const t = s.table;
@@ -547,7 +583,8 @@ function renderHand() {
   const canDiscard = legal?.type === 'turn';
   const { hand, drawn } = myTiles();
   const melds = me.melds;
-  const key = JSON.stringify([hand, drawn, melds.map((m) => m.tiles), me.bonus, canDiscard, app.sel, app.hints, t.phase, app.sel !== null ? visibleCount(app.sel) : 0]);
+  syncSelection();
+  const key = JSON.stringify([hand, drawn, melds.map((m) => m.tiles), me.bonus, canDiscard, app.selI, app.hints, t.phase, app.sel !== null ? visibleCount(app.sel) : 0]);
   if (key === app.handKey) return;
   const fresh = !app.handKey;
   app.handKey = key;
@@ -562,18 +599,17 @@ function renderHand() {
       if (w.length) readyAfter.set(k, w);
     }
   }
-  if (app.sel !== null && !(drawn === app.sel || hand.includes(app.sel))) app.sel = null;
 
   const box = $('my-hand');
   box.classList.toggle('can-discard', canDiscard);
   const html = [];
-  const one = (k, cls) => {
+  const one = (k, cls, i) => {
     const ready = readyAfter.has(k);
     const tip = `${tileName(k)}${ready ? ` — discard to be ready (waiting on ${readyAfter.get(k).map(tileName).join(', ')})` : ''}`;
-    html.push(`<button type="button" class="mj-tile ${cls}${app.sel === k ? ' sel' : ''}${ready ? ' ready' : ''}" data-k="${k}" style="${tileCss(k)}" title="${tip}" aria-label="${tip}"></button>`);
+    html.push(`<button type="button" class="mj-tile ${cls}${app.selI === i ? ' sel' : ''}${ready ? ' ready' : ''}" data-k="${k}" data-i="${i}" style="${tileCss(k)}" title="${tip}" aria-label="${tip}"></button>`);
   };
-  hand.forEach((k) => one(k, ''));
-  if (drawn !== null) one(drawn, 'drawn');
+  hand.forEach((k, i) => one(k, '', i));
+  if (drawn !== null) one(drawn, 'drawn', hand.length);
   box.innerHTML = html.join('');
   if (fresh) {
     box.classList.remove('deal'); void box.offsetWidth; box.classList.add('deal');
@@ -604,29 +640,23 @@ function renderHand() {
 $('my-hand').addEventListener('click', (e) => {
   const b = e.target.closest('.mj-tile');
   if (!b) return;
-  const k = Number(b.dataset.k);
+  const k = Number(b.dataset.k); const i = Number(b.dataset.i);
   const legal = app.state?.you.legal;
-  if (legal?.type !== 'turn') { app.sel = app.sel === k ? null : k; app.handKey = ''; renderHand(); return; }
-  if (app.quick || app.sel === k) { discardTile(k); return; }
-  app.sel = k;
-  app.handKey = '';
+  if (legal?.type === 'turn' && (app.quick || app.selI === i)) { discardTile(k); return; }
+  select(app.selI === i ? null : i);
   renderHand();
-});
-$('my-hand').addEventListener('dblclick', (e) => {
-  const b = e.target.closest('.mj-tile');
-  if (b && app.state?.you.legal?.type === 'turn') discardTile(Number(b.dataset.k));
+  renderTablePanel(); // highlight the copies on the table
 });
 
 function moveSel(dir) {
   const s = app.state;
   if (!s || !s.you.hand.length) return;
-  const { hand, drawn } = myTiles();
-  const order = drawn !== null ? [...hand, drawn] : hand;
-  let i = app.sel === null ? (dir > 0 ? -1 : order.length) : order.lastIndexOf(app.sel);
-  i = Math.max(0, Math.min(order.length - 1, i + dir));
-  app.sel = order[i];
-  app.handKey = '';
+  syncSelection();
+  const n = rackOrder().length;
+  const from = app.selI === null ? (dir > 0 ? -1 : n) : app.selI;
+  select(Math.max(0, Math.min(n - 1, from + dir)));
   renderHand();
+  renderTablePanel();
 }
 
 let acting = false;
@@ -638,7 +668,7 @@ async function sendAct(action, data = {}) {
 
 function discardTile(k) {
   if (app.state?.you.legal?.type !== 'turn') return;
-  app.sel = null;
+  select(null);
   sendAct('discard', { tile: k });
 }
 
@@ -1437,6 +1467,7 @@ const pad = new PadInput({
     if (L.type !== 'table') {
       if (dir) nav.move(L.root, dir);
       else if (name === 'a') { nav.ensure(L.root); nav.activate(openKeyboard); }
+      else if (name === 'b' && nav.cancelEdit()) { /* stopped changing a dropdown */ }
       else if (name === 'b' || (name === 'menu' && L.type === 'menu')) {
         if (L.type === 'dialog') L.root.close();
         else if (L.type === 'menu') $('menu').classList.add('hidden');
@@ -1447,7 +1478,7 @@ const pad = new PadInput({
 
     // At the table.
     const legal = app.state?.you.legal;
-    const focused = nav.current && $('hud').contains(nav.current) && nav.current.isConnected;
+    const focused = nav.isLive($('hud')); // a highlight left on a now-hidden button doesn't count
     const handLive = !$('hand-bar').classList.contains('hidden');
     if ((name === 'left' || name === 'right') && handLive && !focused) { moveSel(name === 'left' ? -1 : 1); return; }
     if (dir) { if (!focused) hudEntry(); else nav.move(L.root, dir); return; }
@@ -1461,7 +1492,7 @@ const pad = new PadInput({
         else if (legal?.type === 'turn') moveSel(1);
         else if (!$('start-btn').classList.contains('hidden') && !$('host-controls').classList.contains('hidden')) $('start-btn').click();
         break;
-      case 'b': if (focused) nav.clear(); else clickAction('kong'); break;
+      case 'b': if (nav.cancelEdit()) break; if (focused) nav.clear(); else clickAction('kong'); break;
       case 'x': clickAction('pass'); break;
       case 'y': clickAction('win'); break;
       case 'view': $('cam-cycle').click(); break;
@@ -1534,6 +1565,12 @@ if (desktop) {
     $('browse-btn').classList.remove('hidden');
     $('list-row').classList.remove('hidden');
     for (const id of achUnlocked) desktop.unlockAchievement?.(id); // carry over progress made before Steam
+    // ...and the other way: anything Steam says this player has shows as unlocked here too.
+    desktop.unlockedAchievements?.(ACHIEVEMENTS.map((a) => a.id)).then((ids) => {
+      let added = 0;
+      for (const id of ids || []) if (ACHIEVEMENT_BY_ID[id] && !achUnlocked.has(id)) { achUnlocked.add(id); added++; }
+      if (added) { local.set('mj_ach', JSON.stringify([...achUnlocked])); if ($('ach-dialog').open) renderAchievements(); }
+    }).catch(() => {});
     if (info.deck) {
       // Steam Deck: full screen and a slightly larger interface by default.
       desktop.toggleFullscreen(true);

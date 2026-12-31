@@ -103,6 +103,7 @@ export class Room {
       clearTimeout(m.removeTimer);
       const p = m.seat >= 0 ? this.table.seats[m.seat] : null;
       if (p) { p.name = m.name; if (p.autoAfterTimeout) { p.sittingOut = false; p.autoAfterTimeout = false; } }
+      this.reschedule(); // back from autopilot: give them their clock
     } else {
       m = {
         key,
@@ -122,6 +123,7 @@ export class Room {
       if (free >= 0) this.sit(m, free, true);
       else if (free === -1) m.wantsSeat = true; // seated as soon as a bot's seat frees up (end of hand)
       this.systemChat(`${m.name} joined the table.`);
+      this.reschedule(); // a player who was alone with bots is on the clock now
     }
     if (this.pausedEmpty) { this.pausedEmpty = false; this.running = true; this.systemChat('Welcome back — resuming.'); }
     socket.join(this.code);
@@ -134,13 +136,36 @@ export class Room {
     return m;
   }
 
+  // The "Sit here" button. A seat kept warm by an auto-fill bot can be taken over too.
+  requestSeat(m, seat) {
+    if (!Number.isInteger(seat) || seat < 0 || seat >= MAX_SEATS) return 'No such seat';
+    const occupant = this.memberBySeat(seat);
+    if (m.seat < 0 && occupant?.bot?.auto) {
+      m.wantsSeat = true;
+      this.rebalanceBots();
+      if (m.seat < 0) this.toSocket(m, 'toast', 'You\u2019ll take over a bot\u2019s seat when this hand ends.');
+      return null;
+    }
+    const err = this.sit(m, seat);
+    if (!err) { this.rebalanceBots(); this.broadcastRoom(); }
+    return err;
+  }
+
+  requestStand(m) {
+    if (m.seat < 0) return null;
+    this.stand(m);
+    this.rebalanceBots(); // between hands nothing else would refill the seat, and the game would stall
+    this.broadcastRoom();
+    this.maybeStartHand();
+    return null;
+  }
+
   sit(m, seat, quiet = false) {
     if (m.seat === seat) return null;
-    if (this.table.inProgress() && m.seat >= 0) return 'You can’t change seats during a hand';
+    if (!this.betweenHands() && m.seat >= 0) return 'You can’t change seats during a hand';
     if (m.seat >= 0) this.stand(m, true);
     const t = this.table;
-    if (!t.sit(seat, { id: m.pid, name: m.name, points: m.points ?? this.settings.startingPoints })) return 'Seat taken';
-    if (t.gameActive && m.points === undefined) t.seats[seat].points = this.settings.startingPoints;
+    if (!t.sit(seat, { id: m.pid, name: m.name, points: (t.gameActive ? t.seatPoints[seat] : undefined) ?? this.settings.startingPoints })) return 'Seat taken';
     m.seat = seat;
     m.wantsSeat = false;
     if (!quiet) this.systemChat(`${m.name} sat down.`);
@@ -154,11 +179,12 @@ export class Room {
     const t = this.table;
     const p = t.seats[m.seat];
     if (p) {
-      m.points = p.points;
       t.stand(m.seat); // mid-hand: auto-played until the hand ends, then the seat frees up
       if (t.seats[m.seat]) { t.seats[m.seat].id = `left:${m.pid}`; t.seats[m.seat].sittingOut = true; }
     }
     m.seat = -1;
+    this.clearBotTimer(m.pid);
+    this.windowKey = null; // if it was their decision, autopilot has to take it over
     if (!quiet) this.systemChat(`${m.name} stood up.`);
     this.afterChange();
   }
@@ -191,7 +217,8 @@ export class Room {
     m.removeTimer.unref?.();
     // Play their tiles automatically while they're gone.
     const p = m.seat >= 0 ? this.table.seats[m.seat] : null;
-    if (p) { p.sittingOut = true; p.autoAfterTimeout = true; this.windowKey = null; this.schedule(); }
+    if (p) { p.sittingOut = true; p.autoAfterTimeout = true; }
+    this.reschedule();
     this.broadcastRoom();
     if (!this.humansConnected() && this.running) { this.running = false; this.pausedEmpty = true; }
     this.checkEmpty();
@@ -209,7 +236,8 @@ export class Room {
 
   seatedCount() { return this.table.seats.filter((p) => p && !p.leaving).length; }
   bots() { return [...this.members.values()].filter((m) => m.bot); }
-  betweenHands() { return !this.table.inProgress(); }
+  // Seats only change hands once the results have been shown and cleared.
+  betweenHands() { return this.table.phase === 'idle'; }
 
   addBot(level, { auto = false } = {}) {
     const seat = this.freeSeat();
@@ -222,6 +250,7 @@ export class Room {
       media: { cam: false, mic: false }, color: this.members.size % 8,
       bot: { level, auto, profile: makeBotProfile(level) },
     };
+    this.markBot(m);
     this.members.set(m.key, m);
     const err = this.sit(m, seat, true);
     if (err) { this.members.delete(m.key); return err; }
@@ -229,6 +258,9 @@ export class Room {
     this.broadcastRoom();
     return null;
   }
+
+  // A bot that joined or changed level mid-game doesn't count toward "beat three Hard bots".
+  markBot(m) { if (this.table.gameActive) m.bot.changedInGame = this.table.gameNumber; }
 
   removeBot(m) {
     if (!m?.bot) return 'Not a bot';
@@ -242,10 +274,7 @@ export class Room {
     const b = this.bots().filter((x) => x.bot.auto && x.seat >= 0).pop();
     if (!b) return false;
     const seat = b.seat;
-    const p = this.table.seats[seat];
-    const points = p ? p.points : undefined;
-    this.leave(b);
-    human.points = points;
+    this.leave(b); // its points stay with the seat
     this.sit(human, seat, true);
     return true;
   }
@@ -313,6 +342,12 @@ export class Room {
     if (!this.isHost(m)) return 'Only the host can change bot settings';
     this.settings = normalizeSettings({ ...this.settings, fillBots: count, botLevel: level });
     const { fillBots, botLevel } = this.settings;
+    for (const b of this.bots()) {
+      if (!b.bot.auto || b.bot.level === botLevel) continue;
+      b.bot.level = botLevel;
+      b.bot.profile = makeBotProfile(botLevel);
+      this.markBot(b);
+    }
     this.systemChat(fillBots ? `Bots will keep the table at ${fillBots} players (${LEVEL_LABEL[botLevel]}).` : 'Auto-fill bots turned off.');
     this.rebalanceBots();
     this.broadcastRoom();
@@ -349,7 +384,6 @@ export class Room {
     next.listed = this.settings.listed;
     this.settings = next;
     const t = this.table;
-    t.unit = next.unit;
     if (!t.gameActive) Object.assign(t, tableOptions(next), { rules: { ...t.rules, ...tableOptions(next).rules } });
     else this.pendingRules = true;
     this.systemChat(`Table rules: min ${next.minFaan} faan, max ${next.maxFaan}, ${['', 'East round', 'East + South', '', 'full game'][next.rounds]}${t.gameActive ? ' (from the next game)' : ''}.`);
@@ -368,7 +402,6 @@ export class Room {
       this.pendingRules = false;
     }
     t.newGame(this.settings.startingPoints);
-    for (const mm of this.members.values()) mm.points = undefined;
     this.systemChat(`New game — everyone starts with ${this.settings.startingPoints.toLocaleString()} points.`);
   }
 
@@ -403,7 +436,7 @@ export class Room {
     p.sittingOut = !!value;
     p.autoAfterTimeout = false;
     p.timeouts = 0;
-    this.windowKey = null; // re-plan who acts now (autopilot on or off)
+    this.reschedule(); // autopilot on or off
     this.afterChange();
     return null;
   }
@@ -435,6 +468,14 @@ export class Room {
     if (tm) { clearTimeout(tm); this.timers.bot.delete(pid); }
   }
 
+  // Plan the current decision again from scratch (someone left, came back or joined).
+  reschedule() { this.windowKey = null; this.schedule(); }
+
+  // Seated or waiting for a seat: either way someone real is being kept waiting.
+  otherHumans(seat) {
+    return [...this.members.values()].some((m) => !m.bot && m.connected && m.seat !== seat);
+  }
+
   // Who must act now, and timers for them.
   schedule() {
     const t = this.table;
@@ -456,6 +497,7 @@ export class Room {
       const m = this.memberBySeat(seat);
       const auto = !m || p?.ghost || p?.sittingOut || !m.connected;
       const id = m?.pid || `seat${seat}`;
+      if (newWindow && !m?.bot && !auto) this.clearBotTimer(id); // they're back: cancel the autopilot
       if ((m?.bot || auto) && newWindow) {
         this.clearBotTimer(id);
         const hand = t.handNumber;
@@ -474,7 +516,8 @@ export class Room {
     // Turn / claim clock for humans.
     clearTimeout(this.timers.turn);
     const humanActors = actors.filter((s) => { const m = this.memberBySeat(s); return m && !m.bot && m.connected && !t.seats[s].sittingOut; });
-    if (!humanActors.length) { this.deadline = 0; return; }
+    // Alone against bots there's no clock: nobody is waiting on you.
+    if (!humanActors.length || !this.otherHumans(humanActors[0])) { this.deadline = 0; this.turnTotal = 0; return; }
     let ms = (t.phase === 'turn' ? this.settings.actionTime : this.settings.claimTime) * 1000;
     if (t.phase === 'turn' && t.discardCount === 0) ms += 3000;
     this.deadline = Date.now() + ms;
@@ -570,7 +613,7 @@ export class Room {
 
   sendGameAwards() {
     let awards;
-    try { awards = gameAwards(this.table, { botLevel: (s) => this.memberBySeat(s)?.bot?.level || null }); } catch (e) { console.error('[awards]', e); return; }
+    try { awards = gameAwards(this.table, { botLevel: (s) => { const b = this.memberBySeat(s)?.bot; return b && b.changedInGame !== this.table.gameNumber ? b.level : null; } }); } catch (e) { console.error('[awards]', e); return; }
     for (const [seat, a] of awards) {
       const m = this.memberBySeat(seat);
       if (!m || m.bot) continue;

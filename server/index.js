@@ -15,6 +15,8 @@ const root = path.join(__dirname, '..');
 const THREE_DIR = [path.join(root, 'node_modules/three'), process.resourcesPath && path.join(process.resourcesPath, 'three')]
   .find((d) => d && existsSync(path.join(d, 'examples/jsm/controls/OrbitControls.js'))) || path.join(root, 'node_modules/three');
 
+const MAX_ROOMS = 500;
+
 // Build the HTTP + Socket.IO game server. Used standalone (`npm start`, Render, Docker)
 // and embedded inside the desktop/Steam app.
 // relay: { port, username, credential } of the desktop app's webcam relay (TURN), if any.
@@ -66,9 +68,16 @@ export function createGameServer({ relay } = {}) {
     let member = null;
 
     const reply = (cb, err, extra = {}) => typeof cb === 'function' && cb(err ? { ok: false, error: err } : { ok: true, ...extra });
+    // Anyone can send anything here (on Steam the server runs inside a player's game), and an
+    // exception that escapes a socket handler ends the process, so every handler goes through this.
+    const safe = (fn) => (...args) => {
+      const cb = typeof args[args.length - 1] === 'function' ? args.pop() : null;
+      const data = args[0] && typeof args[0] === 'object' ? args[0] : {};
+      try { fn(data, cb); } catch (e) { console.error(e); reply(cb, 'Server error'); }
+    };
     const guard = (fn) => (...args) => {
       const cb = typeof args[args.length - 1] === 'function' ? args.pop() : null;
-      if (!room || !member) return reply(cb, 'Not in a room');
+      if (!room || !member || room.members.get(member.key) !== member) return reply(cb, 'Not in a room');
       try { reply(cb, fn(...args)); } catch (e) { console.error(e); reply(cb, 'Server error'); }
     };
 
@@ -80,32 +89,34 @@ export function createGameServer({ relay } = {}) {
       reply(cb, null, { code: r.code, pid: member.pid });
     };
 
-    socket.on('create', (data = {}, cb) => {
+    socket.on('create', safe((data, cb) => {
+      if (rooms.size >= MAX_ROOMS) return reply(cb, 'The server is full right now. Try again in a few minutes.');
+      if (typeof data.key !== 'string' || data.key.length < 16 || data.key.length > 64) return reply(cb, 'Bad client key');
       const r = new Room(io, data.settings);
       enter(r, data, cb);
-    });
+    }));
 
-    socket.on('join', (data = {}, cb) => {
+    socket.on('join', safe((data, cb) => {
       const r = rooms.get(String(data.code || '').toUpperCase().trim());
       if (!r) return reply(cb, 'No table with that code. Check the code and try again.');
       if (r.members.size >= 16 && !r.members.has(data.key)) return reply(cb, 'That table is full.');
       if (r.isBanned(data.key, data.steamId)) return reply(cb, 'The host removed you from this table.');
       enter(r, data, cb);
-    });
+    }));
 
-    socket.on('sit', guard((d) => room.sit(member, Number(d?.seat))));
-    socket.on('stand', guard(() => room.stand(member)));
+    socket.on('sit', guard((d) => room.requestSeat(member, Number(d?.seat))));
+    socket.on('stand', guard(() => room.requestStand(member)));
     socket.on('start', guard(() => room.start(member)));
     socket.on('pause', guard(() => room.pause(member)));
     socket.on('act', guard((d) => room.act(member, String(d?.action), { tile: d?.tile, tiles: d?.tiles })));
     socket.on('sitout', guard((d) => room.setSittingOut(member, d?.value)));
     socket.on('settings', guard((d) => room.updateSettings(member, d || {})));
-    socket.on('kick', (d = {}, cb) => {
+    socket.on('kick', safe((d, cb) => {
       if (!room || !member) return reply(cb, 'Not in a room');
       const target = room.memberByPid(String(d.pid || ''));
       const steamId = target?.steamId || null;
-      try { reply(cb, room.kick(member, String(d.pid || '')), { steamId }); } catch (e) { console.error(e); reply(cb, 'Server error'); }
-    });
+      reply(cb, room.kick(member, String(d.pid || '')), { steamId });
+    }));
     socket.on('listed', guard((d) => room.setListed(member, !!d?.on)));
     socket.on('addBot', guard((d) => room.hostAddBot(member, String(d?.level || 'medium'))));
     socket.on('removeBot', guard((d) => room.hostRemoveBot(member, String(d?.pid || ''))));
@@ -115,6 +126,9 @@ export function createGameServer({ relay } = {}) {
     socket.on('rtc', guard((d) => room.relaySignal(member, d?.to, d?.data)));
     socket.on('reaction', guard((d) => {
       const emoji = String(d?.emoji || '').slice(0, 8);
+      const now = Date.now();
+      if (now - (member.lastReaction || 0) < 250) return;
+      member.lastReaction = now;
       if (emoji) io.to(room.code).emit('reaction', { pid: member.pid, emoji });
     }));
     socket.on('leave', guard(() => { room.leave(member); socket.leave(room.code); room = null; member = null; }));

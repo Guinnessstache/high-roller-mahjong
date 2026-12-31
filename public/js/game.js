@@ -446,6 +446,7 @@ export class GameView {
     for (let i = 0; i < TABLE.seats; i++) {
       const s = t.seats[i];
       const seat = this.seats[i];
+      const autoBot = !!(s && this.members.get(s.id)?.botAuto);
       const Lb = seat.label;
       if (!s) {
         seat.avatar.clear();
@@ -453,7 +454,7 @@ export class GameView {
         seat.sitObj.visible = !meSeated;
         continue;
       }
-      seat.sitObj.visible = false;
+      seat.sitObj.visible = !meSeated && autoBot; // auto-fill bots give up their seat
       const m = this.members.get(s.id);
       const color = m ? m.color : i;
       seat.avatar.setPlayer(s.name, color);
@@ -502,7 +503,7 @@ export class GameView {
       const name = t.toAct >= 0 ? t.seats[t.toAct]?.name || '' : '';
       this.onTimer?.({ seat: t.toAct, name, left, total, mine, claim: t.phase !== 'turn' });
     } else if (live && t.toAct >= 0) {
-      this.onTimer?.({ seat: t.toAct, name: t.seats[t.toAct]?.name || '', left: 0, total: 0, mine: false, noClock: true });
+      this.onTimer?.({ seat: t.toAct, name: t.seats[t.toAct]?.name || '', left: 0, total: 0, mine: !!st.you.legal, noClock: true });
     } else this.onTimer?.(null);
   }
 

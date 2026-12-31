@@ -88,3 +88,15 @@ test('payouts', () => {
   assert.deepEqual(payouts({ winner: 0, discarder: 2, faan: 3 }), [16, 0, -16, 0]);
   assert.deepEqual(payouts({ winner: 1, discarder: null, faan: 3 }), [-8, 24, -8, -8]);
 });
+
+test('opening wins are limit hands for special shapes too', () => {
+  const rules = { minFaan: 3, maxFaan: 10, sevenPairs: true };
+  const r = sc('11m 33m 55p 77p 22s 99s EE', { rules, selfDrawn: true, heavenly: true });
+  assert.ok(r.limit && names(r).includes('Heavenly Hand'));
+});
+
+test('a hand worth the limit either way is reported as the limit hand', () => {
+  // Read as chows this also reaches 10 on plain faan, but it's Four Concealed Pungs.
+  const r = scoreHand({ ...base, bonus: [], concealed: T('111m 222m 333m 444m 99m'), winTile: T('9m')[0], selfDrawn: true });
+  assert.ok(r.limit);
+});

@@ -105,11 +105,20 @@ Your friends suggested "a few dollars": **$4.99** is the usual price point for a
 | Library Logo | `library_logo.png` | 1280×720, transparent |
 | Screenshots | `screenshot_1.png` … `screenshot_6.png` | 1920×1080 or 2560×1440 |
 
-Screenshot order (Steam shows the first ones most): 1 showdown with the winner banner · 2 your turn,
+Screenshot order (Steam shows the first ones most): 1 a winning hand with its faan breakdown · 2 your turn,
 seated view · 3 the casino floor · 4 the lobby · 5 the bots panel · 6 achievements. All are
 "suitable for all ages".
 
 **Worth adding yourself:** a screenshot of a real game with friends' webcams on at the table — that's
 the feature that sells this game, and it can only be captured with real people. Mark it
 "suitable for all ages" if everyone's dressed and behaving. A 30–60 second trailer (a hand with
-friends on camera, a bot showdown, the room) also helps a lot but isn't required.
+friends on camera, a big win being scored, the room) also helps a lot but isn't required.
+
+## Content survey: generative AI
+
+Steam's content survey has a Generative AI section you must complete before review. Its focus is
+AI-made content that players see, hear or read, not coding tools. This game generates nothing with
+AI while it runs, and its bots are ordinary rule-based code. If any shipped art, sound or text
+(including store images and this description) was made with an AI tool, answer yes and say which.
+Read Valve's current wording before you submit:
+https://partner.steamgames.com/doc/gettingstarted/contentsurvey

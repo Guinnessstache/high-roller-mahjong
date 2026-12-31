@@ -110,7 +110,7 @@ function seatPose(root, b, p = {}) {
   r('L_Calf', X, p.calf ?? 95); r('R_Calf', X, p.calf ?? 95);
   r('L_Thigh', Y, -7); r('R_Thigh', Y, 7);
   r('L_Foot', X, -8); r('R_Foot', X, -8);
-  r('Spine', X, p.lean ?? 10); r('Neck', X, -(p.lean ?? 10) * 0.6);
+  r('Spine', X, p.lean ?? 12); r('Neck', X, -(p.lean ?? 12) * 0.6);
   r('L_UpperArm', Z, p.armDown ?? -72); r('R_UpperArm', Z, -(p.armDown ?? -72));
   r('L_UpperArm', X, -(p.armFwd ?? 22)); r('R_UpperArm', X, -(p.armFwd ?? 22));
   r('L_Forearm', X, -(p.fore ?? 70)); r('R_Forearm', X, -(p.fore ?? 70));
@@ -211,7 +211,8 @@ export class PersonRig {
     const root = this.root;
     const S = pos(root, upper); const E = pos(root, fore); const H = pos(root, hand);
     const a = E.distanceTo(S); const bl = H.distanceTo(E);
-    const dist = THREE.MathUtils.clamp(T.distanceTo(S), Math.abs(a - bl) + 1, a + bl - 0.5);
+    // Never let the arm lock straight (that reads as "zombie arms"): keep at least a soft bend.
+    const dist = THREE.MathUtils.clamp(T.distanceTo(S), Math.abs(a - bl) + 1, (a + bl) * 0.82);
     const want = Math.acos(THREE.MathUtils.clamp((a * a + bl * bl - dist * dist) / (2 * a * bl), -1, 1));
     const u = S.clone().sub(E); const v = H.clone().sub(E);
     const n = u.clone().cross(v);
@@ -294,15 +295,15 @@ export class PersonRig {
         let tgt;
         if (this.standing) {
           // Hands just over the table edge; the dealing hand flicks out toward the players.
-          const hp = this.hands || { x: 0.17, y: 0.9, z: -0.42 };
-          tgt = new THREE.Vector3(-s * hp.x, hp.y, hp.z);
+          // Relative to his own shoulder, so the elbows stay bent like a real dealer's.
+          const sh = this.group.worldToLocal(b[`Bip01_${side}_UpperArm`].getWorldPosition(new THREE.Vector3()));
+          tgt = this.hands ? new THREE.Vector3(-s * this.hands.x, this.hands.y, this.hands.z)
+            : new THREE.Vector3(sh.x * 0.55, Math.max(0.9, sh.y - 0.4), Math.max(-0.42, sh.z - 0.3));
           const d = this.dealSide === s ? Math.sin(Math.min(1, this.dealing) * Math.PI) : 0;
           tgt.add(new THREE.Vector3(-s * 0.12 * d, -0.02 * d, -0.2 * d));
         } else {
-          const hp = this.hands || { x: 0.17, y: 0.87, z: -0.43 };
-          const rail = new THREE.Vector3(-s * hp.x, hp.y, hp.z); // model +X (its left) is our -X
-          const lap = new THREE.Vector3(-s * 0.13, 0.66, -0.2);
-          tgt = rail.lerp(lap, this.wFold);
+          // Hands resting in the lap, on the thighs: natural, and they never clip into the rail.
+          tgt = new THREE.Vector3(-s * 0.13, 0.66, -0.2);
         }
         tgt.x += Math.sin(t * 0.5 + s) * 0.01;
         tgt.z += Math.sin(t * 0.37 + s * 2) * 0.012;
@@ -310,8 +311,8 @@ export class PersonRig {
         const T = root.worldToLocal(this.group.localToWorld(tgt));
         const upper = b[`Bip01_${side}_UpperArm`]; const fore = b[`Bip01_${side}_Forearm`]; const hand = b[`Bip01_${side}_Hand`];
         const before = [upper.quaternion.clone(), fore.quaternion.clone()];
-        this.ik(upper, fore, hand, T, new THREE.Vector3(s * 0.55, -1, -0.35));
-        this.orientHand(side, 0.35 + this.wFold * 0.5, 0.1);
+        this.ik(upper, fore, hand, T, this.standing ? new THREE.Vector3(s * 0.45, -1, -0.15) : new THREE.Vector3(s * 0.45, -1, -0.15));
+        this.orientHand(side, this.standing ? 0.35 : 0.85, 0.1);
         if (armW < 1) {
           upper.quaternion.copy(before[0].slerp(upper.quaternion, armW));
           fore.quaternion.copy(before[1].slerp(fore.quaternion, armW));
