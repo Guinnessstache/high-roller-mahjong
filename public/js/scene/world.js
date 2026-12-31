@@ -175,7 +175,9 @@ export class World {
   }
 
   // mode: lobby | seat | overhead | orbit | showdown
-  setCameraGoal(pos, look, mode) {
+  // shift: pixels to slide the picture left, to centre it beside a side panel.
+  setCameraGoal(pos, look, mode, shift = 0) {
+    this.viewShiftGoal = shift;
     this.camGoal.pos.copy(pos);
     this.camGoal.look.copy(look);
     if (mode) this.camMode = mode;
@@ -216,8 +218,19 @@ export class World {
     this.labelRenderer.render(this.scene, this.camera);
   }
 
+  updateViewShift(dt) {
+    const goal = this.viewShiftGoal || 0;
+    let s = this.viewShift || 0;
+    const w = window.innerWidth, h = window.innerHeight;
+    s = Math.abs(goal - s) < 0.5 ? goal : s + (goal - s) * (1 - Math.exp(-dt * 3.2));
+    if (s === this.viewShift && w === this.shiftW && h === this.shiftH) return;
+    this.viewShift = s; this.shiftW = w; this.shiftH = h;
+    if (s) this.camera.setViewOffset(w, h, s, 0, w, h); else this.camera.clearViewOffset();
+  }
+
   updateCamera(dt) {
     const cam = this.camera;
+    this.updateViewShift(dt);
     if (this.camMode === 'orbit') {
       this.controls.update();
       return;

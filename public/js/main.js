@@ -492,6 +492,13 @@ function visibleCount(k) {
   }).observe(bar);
 }
 
+// Tell the seat camera how much of the window the open panel covers.
+new ResizeObserver(() => {
+  const p = $('table-panel'), r = p.getBoundingClientRect();
+  const beside = r.width && r.width < window.innerWidth * 0.5 && !p.classList.contains('collapsed');
+  view.setSidePanel(beside ? window.innerWidth - r.left : 0);
+}).observe($('table-panel'));
+
 function renderTablePanel() {
   const s = app.state;
   const t = s?.table;

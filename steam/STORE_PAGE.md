@@ -108,9 +108,9 @@ Your friends suggested "a few dollars": **$4.99** is the usual price point for a
 | App icon | `app_icon_184.jpg` | 184×184 |
 | Shortcut icon | `shortcut_icon.ico` | up to 256×256 |
 
-Screenshots, in order: 1 players at the table, mid-hand · 2 a win with its faan breakdown ·
-3 claiming a discard · 4 free camera, across the table · 5 late in a hand · 6 overhead view ·
-7 another win · 8 the casino floor. All are the real game with bots, unedited, and all are
+Screenshots, in order: 1 your seat, mid-hand · 2 an 8-faan win with its breakdown · 3 claiming a
+discard (kong, pung or chow) · 4 free camera round the table · 5 late in a hand · 6 overhead view ·
+7 a self-drawn win · 8 the casino floor. All are the real game with bots, unedited, and all are
 "suitable for all ages".
 
 The capsules are renders of the game's own table, tiles, characters and room, arranged for the

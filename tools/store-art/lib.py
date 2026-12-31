@@ -10,7 +10,7 @@ SETUP="""()=>{const w=__mahjong.world,v=__mahjong.view; v.instant=true; w.slowSe
  window.snapTiles=()=>{for(const t of v.tiles) t.setTarget(t.target.pos,t.target.quat,true)};
  window.still=()=>{w.renderer.setPixelRatio(window.devicePixelRatio);w.composer.setPixelRatio(window.devicePixelRatio);w._real();w.labelRenderer.render(w.scene,w.camera)};
  setInterval(()=>step(1,0.05),100);}"""
-open_=open
+
 async def open(p,w,h,dpr=1,url='http://localhost:3311/'):
     b=await p.chromium.launch(args=ARGS)
     c=await b.new_context(viewport={'width':w,'height':h},device_scale_factor=dpr)
