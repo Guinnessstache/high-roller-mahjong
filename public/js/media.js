@@ -63,7 +63,7 @@ export class MediaManager {
   createPeer(pid) {
     // Debug switch: localStorage hr_force_relay=1 sends all video through the relay.
     const pc = new RTCPeerConnection({ iceServers: this.iceServers, iceTransportPolicy: this.forceRelay ? 'relay' : 'all' });
-    const peer = { pid, pc, polite: this.myPid < pid, makingOffer: false, ignoreOffer: false, stream: null, video: null, analyser: null };
+    const peer = { pid, pc, makingOffer: false, ignoreOffer: false, stream: null, video: null, analyser: null };
     this.peers.set(pid, peer);
 
     pc.onnegotiationneeded = async () => {
@@ -106,7 +106,10 @@ export class MediaManager {
     try {
       if (data.description) {
         const offerCollision = data.description.type === 'offer' && (peer.makingOffer || pc.signalingState !== 'stable');
-        peer.ignoreOffer = !peer.polite && offerCollision;
+        // Decided here, not when the peer is created: the first room update can arrive before we know
+        // our own id, and if both sides think they're the impolite one, neither ever connects.
+        const polite = this.myPid < from;
+        peer.ignoreOffer = !polite && offerCollision;
         if (peer.ignoreOffer) return;
         await pc.setRemoteDescription(data.description);
         if (data.description.type === 'offer') {

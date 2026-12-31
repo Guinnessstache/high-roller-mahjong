@@ -48,8 +48,6 @@ export class GameView {
     this.queue = [];
     this.processing = false;
     this.camView = 'seat';
-    this.sidePanel = 0;
-    this.camsOn = false; // is anyone else at the table showing a webcam?
     this.vm = null;
     this.tiles = [];
     for (let i = 0; i < 144; i++) {
@@ -143,31 +141,13 @@ export class GameView {
       w.setCameraGoal(toWorld(mine, 0, portrait ? 0.32 : 0.42).setY(portrait ? 2.25 : 1.85), toWorld(mine, 0, 0.04).setY(Y), 'overhead');
       return;
     }
-    if (this.mySeat >= 0 && !this.wideSeat()) {
+    if (this.mySeat >= 0) {
       const pos = toWorld(mine, 0, portrait ? 0.74 : 0.86).setY(portrait ? 1.62 : 1.34);
       const look = toWorld(mine, 0, portrait ? 0.02 : 0.06).setY(Y);
       w.setCameraGoal(pos, look, 'seat');
-    } else if (this.mySeat >= 0) {
-      // Sit far enough back that the faces (or webcams) of the players on both sides fit in the
-      // part of the window the table panel leaves free, and centre the table in that part.
-      const free = 1 - this.sidePanel / window.innerWidth;
-      const halfWidth = Math.tan(THREE.MathUtils.degToRad(w.camera.fov / 2)) * w.camera.aspect;
-      // Webcam circles are wider than heads, so they need a little more distance.
-      const dist = Math.min(this.camsOn ? 2 : 1.75, Math.max(1.3, (this.camsOn ? 1.38 : 1.1) / (halfWidth * free)));
-      w.setCameraGoal(toWorld(mine, 0, dist).setY(1.56), toWorld(mine, 0, 0).setY(Y + (this.camsOn ? 0.26 : 0.2)), 'seat', this.sidePanel / 2);
     } else {
       w.setCameraGoal(toWorld(0, 0, 1.55).setY(1.7), new THREE.Vector3(0, Y, 0), 'seat');
     }
-  }
-
-  // Room for the pulled-back seat view: desktop-shaped windows, not phones.
-  wideSeat() { return window.innerHeight >= 520 && this.world.camera.aspect >= 1.2; }
-
-  // Pixels covered by the table panel on the right of the window (0 when it's closed).
-  setSidePanel(px) {
-    if (Math.abs(px - this.sidePanel) < 2) return;
-    this.sidePanel = px;
-    if (this.camView === 'seat') this.applyCamera();
   }
 
   setCameraView(view) {
@@ -463,11 +443,6 @@ export class GameView {
     if (!st) return;
     const t = st.table;
     const meSeated = this.mySeat >= 0;
-    const camsOn = t.seats.some((s, i) => {
-      const m = s && i !== this.mySeat && this.members.get(s.id);
-      return !!(m && m.media && m.media.cam && !this.hiddenVideo?.has(m.pid));
-    });
-    if (camsOn !== this.camsOn) { this.camsOn = camsOn; if (this.camView === 'seat') this.applyCamera(); }
     for (let i = 0; i < TABLE.seats; i++) {
       const s = t.seats[i];
       const seat = this.seats[i];
@@ -483,7 +458,6 @@ export class GameView {
       const m = this.members.get(s.id);
       const color = m ? m.color : i;
       seat.avatar.setPlayer(s.name, color);
-      seat.avatar.setCamOn(!!(m && m.media && m.media.cam && !this.hiddenVideo?.has(m.pid)));
       seat.avatar.group.visible = i !== this.mySeat;
       const won = t.results?.type === 'win' && t.results.winner === i && t.phase === 'over';
       seat.avatar.state = won ? 'winner' : 'idle';
@@ -746,8 +720,6 @@ export class GameView {
     const st = this.state;
     const toAct = st?.table.toAct;
     const actor = toAct != null && toAct >= 0 ? this.seats[toAct] : null;
-    // Your own chair would block the pulled-back seat view.
-    this.seats.forEach((q, i) => { q.chair.visible = !(i === this.mySeat && this.camView === 'seat'); });
     if (actor) (this._lookAt ||= new THREE.Vector3()).copy(actor.a.chair).setY(1.2);
     for (const s of this.seats) {
       s.avatar.lookAt = actor && actor !== s ? this._lookAt : null;
@@ -781,23 +753,6 @@ export class GameView {
         s.avatar.speaking = level;
         s.label.el.classList.toggle('speaking', level > 0.15);
       }
-    }
-  }
-
-  setVideoForPid(pid, videoEl) {
-    for (const s of this.seats) {
-      const seatState = this.state?.table.seats[s.i];
-      if (seatState && seatState.id === pid) s.avatar.setVideo(videoEl);
-    }
-  }
-
-  rebindVideos(videoMap) {
-    for (const s of this.seats) {
-      const seatState = this.state?.table.seats[s.i];
-      const v = seatState ? videoMap.get(seatState.id) : null;
-      s.avatar.setVideo(v || null);
-      const m = seatState ? this.members.get(seatState.id) : null;
-      s.avatar.setCamOn(!!(m && m.media && m.media.cam && !this.hiddenVideo?.has(m.pid)));
     }
   }
 

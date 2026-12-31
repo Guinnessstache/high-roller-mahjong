@@ -16,7 +16,7 @@ Mahjong Night Live
 
 ## Short description (max 300 characters)
 
-> Sit down with friends for Hong Kong Mahjong at a 3D Macau casino table — their live webcams and voices right in the seats. Invite through Steam, host your own table with no servers, or fill empty seats with Easy, Medium or Hard bots.
+> Sit down with friends for Hong Kong Mahjong at a 3D Macau casino table — with everyone's live webcam and voice along for the game. Invite through Steam, host your own table with no servers, or fill empty seats with Easy, Medium or Hard bots.
 
 (≈240 characters)
 
@@ -24,7 +24,7 @@ Mahjong Night Live
 
 **Mahjong night, without the drive.**
 
-Mahjong Night Live puts you and three friends around a rosewood table in a high-end Macau casino. Everyone's webcam shows up right at their seat and their voice comes from across the table, so the groans when you claim their discard are real.
+Mahjong Night Live puts you and three friends around a rosewood table in a high-end Macau casino. Everyone's webcam sits in a row above the table and you hear every voice, so the groans when you claim their discard are real.
 
 **Your table, your rules**
 - Create a table and invite Steam friends in two clicks, or share a five-letter table code.
@@ -108,9 +108,9 @@ Your friends suggested "a few dollars": **$4.99** is the usual price point for a
 | App icon | `app_icon_184.jpg` | 184×184 |
 | Shortcut icon | `shortcut_icon.ico` | up to 256×256 |
 
-Screenshots, in order: 1 your seat, mid-hand · 2 an 8-faan win with its breakdown · 3 claiming a
-discard (kong, pung or chow) · 4 free camera round the table · 5 late in a hand · 6 overhead view ·
-7 a self-drawn win · 8 the casino floor. All are the real game with bots, unedited, and all are
+Screenshots, in order: 1 free camera round the table, ready to call Mahjong · 2 a win with its faan
+breakdown · 3 your seat, ready to call Mahjong · 4 claiming a discard · 5 free camera, across the
+table · 6 overhead view · 7 another win · 8 the casino floor. All are the real game with bots, unedited, and all are
 "suitable for all ages".
 
 The capsules are renders of the game's own table, tiles, characters and room, arranged for the

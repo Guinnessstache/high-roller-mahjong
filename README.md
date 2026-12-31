@@ -23,7 +23,7 @@ It's the sister game of [Poker Night Live](https://github.com/Guinnessstache/veg
 - **Computer opponents.** *Play vs bots* starts an instant table. Easy bots grab every claim and ignore faan; Medium bots play for tile efficiency and steer toward hands that meet the faan minimum; Hard bots also count visible tiles and play defense late in the hand.
 - **3D table.** Every tile is one physical object: it leaves the wall, lands in a hand, clacks into the discard pinwheel, or is claimed into a meld. Hands are laid face up at the end. Seated, overhead and free-orbit cameras.
 - **Helpful HUD.** Your tiles on a rack you can tap; claim buttons that show the tile and faan; *ready hints* that mark which discards leave you one tile from winning and show what you're waiting on; a results panel with the winning hand, the faan breakdown and payments; and a built-in scoring guide.
-- **Webcam + mic.** Peer-to-peer WebRTC video appears as a portrait over each player's seat. A green ring shows who is talking.
+- **Webcam + mic.** Peer-to-peer WebRTC video appears in a row of camera windows above the table, in seat order. A green ring shows who is talking.
 - **Table talk.** Chat, emoji reactions and synthesized tile clacks, shuffles and casino ambience (Web Audio).
 - **Keyboard:** `←`/`→` pick a tile · `Enter` discard · `W` Mahjong · `P` pung · `K` kong · `C` chow · `X` pass · `V` camera.
 - **Controller:** LB/RB pick a tile · Ⓐ discard or claim · Ⓧ pass · Ⓨ Mahjong · Ⓑ kong · D-pad moves through menus · ☰ settings · ⧉ camera. Works with Xbox, PlayStation, Switch Pro and Steam Deck.

@@ -106,11 +106,12 @@ const media = new MediaManager(socket, {
     }
     return list;
   },
-  onRemoteVideo: (pid, video) => { view.setVideoForPid(pid, media.isHidden(pid) ? null : video); renderTiles(); },
-  onRemoteGone: (pid) => { view.setVideoForPid(pid, null); renderTiles(); },
+  onRemoteVideo: () => renderTiles(),
+  onRemoteGone: () => renderTiles(),
   onLevel: (pid, level) => {
     if (media.isMuted?.(pid)) level = 0;
     view.setSpeaking(pid, level);
+    for (const el of $('tiles').children) if (el.dataset.pid === pid) el.classList.toggle('speaking', level > 0.15);
     if (pid === app.pid) $('self-level').style.width = `${Math.round(level * 100)}%`;
   },
   onLocalStream: (stream) => {
@@ -357,7 +358,6 @@ socket.on('room', (room) => {
   if ($('bots-dialog').open) renderBotsDialog();
   if ($('players-dialog').open) renderPlayers();
   publishTable();
-  view.rebindVideos(media.videoMap());
   updateHUD();
   renderTiles();
 });
@@ -371,7 +371,6 @@ socket.on('state', (s) => {
   app.state = s;
   if (prevHand !== s.table.handNumber) { select(null); app.handKey = ''; }
   view.applyState(s);
-  view.rebindVideos(media.videoMap());
   if (!wasMine && s.you.legal) {
     sfx.play('turn');
     if (padStyle) pad.rumble(140, 0.4, 0.25);
@@ -491,13 +490,6 @@ function visibleCount(k) {
     if (bar.offsetHeight) $('hud').style.setProperty('--tp-top', `${bar.offsetTop + bar.offsetHeight + 6}px`);
   }).observe(bar);
 }
-
-// Tell the seat camera how much of the window the open panel covers.
-new ResizeObserver(() => {
-  const p = $('table-panel'), r = p.getBoundingClientRect();
-  const beside = r.width && r.width < window.innerWidth * 0.5 && !p.classList.contains('collapsed');
-  view.setSidePanel(beside ? window.innerWidth - r.left : 0);
-}).observe($('table-panel'));
 
 function renderTablePanel() {
   const s = app.state;
@@ -956,7 +948,9 @@ $('hints-toggle').addEventListener('change', (e) => { app.hints = e.target.check
 app.quick = local.get('mj_quick') === '1';
 $('quick-toggle').checked = app.quick;
 $('quick-toggle').addEventListener('change', (e) => { app.quick = e.target.checked; local.set('mj_quick', e.target.checked ? '1' : '0'); });
-$('tiles-toggle').addEventListener('change', (e) => { $('tiles').classList.toggle('hidden', !e.target.checked); renderTiles(); });
+$('tiles-toggle').checked = local.get('mj_cams') !== '0';
+$('tiles').classList.toggle('hidden', !$('tiles-toggle').checked);
+$('tiles-toggle').addEventListener('change', (e) => { local.set('mj_cams', e.target.checked ? '1' : '0'); $('tiles').classList.toggle('hidden', !e.target.checked); renderTiles(); });
 $('fullscreen-btn').addEventListener('click', () => {
   if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.();
 });
@@ -1170,9 +1164,13 @@ placeVideoTiles();
 
 function renderTiles() {
   const box = $('tiles');
-  if (box.classList.contains('hidden') || !app.room) { box.innerHTML = ''; return; }
+  if (box.classList.contains('hidden') || !app.room) { box.innerHTML = ''; document.body.classList.remove('has-cams'); return; }
   const vids = media.videoMap();
-  const want = app.room.members.filter((m) => m.pid !== app.pid && m.media?.cam && vids.has(m.pid));
+  const want = app.room.members.filter((m) => m.pid !== app.pid && m.media?.cam && vids.has(m.pid) && !media.isHidden(m.pid));
+  document.body.classList.toggle('has-cams', want.length > 0);
+  // Same order as the seats: left, across, right, then anyone watching.
+  const you = app.state?.you, seats = app.state?.table.seats || [];
+  const place = (pid) => { const i = seats.findIndex((p) => p && p.id === pid); return i < 0 ? 9 : you?.seat >= 0 ? 4 - ((i - you.seat + 4) % 4) : i; };
   const have = new Map([...box.children].map((el) => [el.dataset.pid, el]));
   for (const [pid, el] of have) if (!want.find((m) => m.pid === pid)) el.remove();
   for (const m of want) {
@@ -1190,6 +1188,7 @@ function renderTiles() {
     const src = vids.get(m.pid).srcObject;
     if (v.srcObject !== src) { v.srcObject = src; v.play().catch(() => {}); }
     el.querySelector('span').textContent = m.name;
+    el.style.order = place(m.pid);
   }
 }
 
@@ -1324,9 +1323,6 @@ function renderPlayers(force = false) {
       const hidden = media.isHidden(m.pid);
       mk(hidden ? 'Show camera' : 'Hide camera', hidden, () => {
         media.setBlocked(m.pid, { hidden: !hidden });
-        view.hiddenVideo ||= new Set();
-        if (!hidden) view.hiddenVideo.add(m.pid); else view.hiddenVideo.delete(m.pid);
-        view.rebindVideos(media.videoMap());
         renderTiles();
         renderPlayers();
       }, 'cam');
