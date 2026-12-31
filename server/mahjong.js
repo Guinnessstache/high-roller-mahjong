@@ -416,6 +416,7 @@ export class Table {
     const p = this.seats[seat];
     const m = p.melds.find((x) => x.type === 'pung' && x.tile === tile);
     m.type = 'kong';
+    m.added = true;
     m.tiles = [tile, tile, tile, tile];
     if (this.drawFor(seat, true)) this.lastDraw.afterKong = true;
   }
@@ -532,7 +533,7 @@ export class Table {
         wind: this.seatWind(i),
         inHand: p.inHand,
         handCount: p.hand.length,
-        melds: p.melds.map((m) => ({ type: m.type, tile: m.tile, tiles: m.tiles, concealed: m.concealed, from: m.from, claimed: m.claimed })),
+        melds: p.melds.map((m) => ({ type: m.type, tile: m.tile, tiles: m.tiles, concealed: m.concealed, from: m.from, claimed: m.claimed, added: !!m.added })),
         bonus: p.bonus.slice(),
         discards: p.discards.slice(),
         sittingOut: p.sittingOut,

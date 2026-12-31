@@ -1,7 +1,7 @@
 "AppBuild"
 {
 	"AppID"	"480"
-	"Desc"	"High Roller Mahjong build"
+	"Desc"	"Mahjong Night Live build"
 	"ContentRoot"	"..\dist\win-unpacked\"
 	"BuildOutput"	".\output\"
 	"Depots"

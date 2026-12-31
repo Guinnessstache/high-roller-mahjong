@@ -1,4 +1,4 @@
-# 🀄 High Roller Mahjong
+# 🀄 Mahjong Night Live
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-e8c060.svg)](LICENSE)
 [![Website](https://img.shields.io/badge/website-live-0b5a46.svg)](https://guinnessstache.github.io/high-roller-mahjong/)
@@ -9,7 +9,7 @@
 
 A 3D multiplayer **Hong Kong Mahjong** game. You sit at a rosewood mahjong table in a Macau-style casino, with red lanterns, slot banks, roulette, a bar and neon around you. Invite friends with a 5-letter table code, or fill the table with bots. Everyone can turn on a **webcam and mic**, and your face shows up over your seat.
 
-It's the sister game of [High Roller Hold'em](https://github.com/Guinnessstache/vegas-poker) and shares its casino, rooms, video chat, controller support and Steam layer. All tile art is drawn in code; the Chinese characters come from a 17 KB subset of Noto Serif CJK (SIL OFL) bundled in `public/fonts/`.
+It's the sister game of [Poker Night Live](https://github.com/Guinnessstache/vegas-poker) and shares its casino, rooms, video chat, controller support and Steam layer. All tile art is drawn in code; the Chinese characters come from a 17 KB subset of Noto Serif CJK (SIL OFL) bundled in `public/fonts/`.
 
 | Claiming a discard | Overhead view |
 |---|---|

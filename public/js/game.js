@@ -388,7 +388,7 @@ export class GameView {
       const v = vm.seats[seat] = emptySeat();
       if (!s) continue;
       v.bonus = s.bonus.map(() => next());
-      v.melds = s.melds.map((m) => ({ type: m.type, concealed: m.concealed, added: false, tiles: m.tiles.map(() => next()) }));
+      v.melds = s.melds.map((m) => ({ type: m.type, concealed: m.concealed, added: !!m.added, tiles: m.tiles.map(() => next()) }));
       v.discards = s.discards.map(() => next());
       const n = s.hand ? s.hand.length : s.handCount;
       for (let k = 0; k < n; k++) v.hand.push(next());

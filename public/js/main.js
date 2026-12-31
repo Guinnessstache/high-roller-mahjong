@@ -893,7 +893,7 @@ $('copy-link').addEventListener('click', async () => {
       text = link;
       note = `Invite link copied (table code ${app.code}) — friends click it to join through Steam`;
     } else {
-      text = `Join my High Roller Mahjong table on Steam: open the game, then Join table with code ${app.code}`;
+      text = `Join my Mahjong Night Live table on Steam: open the game, then Join table with code ${app.code}`;
       note = `Invite copied — friends enter code ${app.code} in the game`;
     }
     try { await navigator.clipboard.writeText(text); toast(note, 4500); }
@@ -902,7 +902,7 @@ $('copy-link').addEventListener('click', async () => {
   }
   const url = `${PUBLIC_BASE}/?room=${app.code}`;
   try {
-    if (navigator.share && isMobile) await navigator.share({ title: 'High Roller Mahjong', text: `Join my mahjong table! Code ${app.code}`, url });
+    if (navigator.share && isMobile) await navigator.share({ title: 'Mahjong Night Live', text: `Join my mahjong table! Code ${app.code}`, url });
     else { await navigator.clipboard.writeText(url); toast('Invite link copied — send it to your friends!'); }
   } catch { toast(`Share this link: ${url}`); }
 });

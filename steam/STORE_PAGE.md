@@ -7,9 +7,10 @@ Edit freely; this is a starting point written from what the game actually does.
 
 ## Game name
 
-High Roller Mahjong
+Mahjong Night Live
 
-> A Steam search (Oct 2026) found no game with this exact name. Other mahjong games on Steam
+> A web search (Dec 2026) found no game with this exact name; check it on Steam itself before you
+> pay the app fee. Other mahjong games on Steam
 > include Mahjong Soul (Japanese Riichi, free-to-play), World Mahjong and Mahjong Club; this
 > game's angle is Hong Kong rules, friends' webcams at the table, and player-hosted tables.
 
@@ -23,7 +24,7 @@ High Roller Mahjong
 
 **Mahjong night, without the drive.**
 
-High Roller Mahjong puts you and three friends around a rosewood table in a high-end Macau casino. Everyone's webcam shows up right at their seat and their voice comes from across the table, so the groans when you claim their discard are real.
+Mahjong Night Live puts you and three friends around a rosewood table in a high-end Macau casino. Everyone's webcam shows up right at their seat and their voice comes from across the table, so the groans when you claim their discard are real.
 
 **Your table, your rules**
 - Create a table and invite Steam friends in two clicks, or share a five-letter table code.

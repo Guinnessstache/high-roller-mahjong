@@ -149,7 +149,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, host, qui
     server.listen(port, host, () => {
       const actual = server.address().port;
       if (!quiet) {
-        console.log(`\n  🀄 High Roller Mahjong running on http://localhost:${actual}`);
+        console.log(`\n  🀄 Mahjong Night Live running on http://localhost:${actual}`);
         for (const list of Object.values(networkInterfaces())) {
           for (const ni of list || []) {
             if (ni.family === 'IPv4' && !ni.internal) console.log(`    LAN: http://${ni.address}:${actual}  (camera/mic need HTTPS or localhost)`);

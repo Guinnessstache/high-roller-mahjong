@@ -71,14 +71,14 @@ review in Steamworks once the game is released.
 npm run dist:win
 ```
 
-Output: `dist\win-unpacked\HighRollerMahjong.exe` (+ runtime files). That whole folder is the depot.
+Output: `dist\win-unpacked\MahjongNightLive.exe` (+ runtime files). That whole folder is the depot.
 
 ## Going live checklist
 
 1. Pay the Steam Direct fee, get your **App ID** and **Depot ID**.
 2. Put the App ID in `desktop/config.json` (`steamAppId`) and in `steam/app_build.vdf`;
    put the Depot ID in both `.vdf` files.
-3. Steamworks → Installation → General: launch option executable `HighRollerMahjong.exe`.
+3. Steamworks → Installation → General: launch option executable `MahjongNightLive.exe`.
 4. `npm run dist:win`, then upload with SteamPipe:
    `steamcmd +login <builder_account> +run_app_build <full path>\steam\app_build.vdf +quit`
 5. Achievements: enter the 20 in `steam/ACHIEVEMENTS.md` (names, descriptions, icons in
