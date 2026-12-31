@@ -12,8 +12,8 @@ export function setPeople(templates) {
   peopleVersion++;
 }
 // The bots' names tell us who they are; human players get any character (their name picks it).
-const WOMEN = new Set(['dolly', 'marge', 'lady luck', 'stella', 'maxine', 'rosa', 'vera', 'queenie', 'lola', 'mae']);
-const MEN = new Set(['lucky lou', 'vinnie', 'big tex', 'sal', 'rocco', 'tommy two-pair', 'frankie', 'duke', 'johnny chips', 'slim', 'bugsy', 'nicky nuts', 'hank', 'benny']);
+const WOMEN = new Set(['auntie mei', 'madame ho', 'jade', 'golden lily', 'grandma siu', 'pearl', 'ruby', 'auntie fong', 'crystal', 'peony', 'lotus']);
+const MEN = new Set(['uncle wing', 'lucky chan', 'big kwok', 'mr. lau', 'tony fung', 'eddie', 'kenny tam', 'mr. ng', 'stanley', 'benny wu', 'mr. cheung', 'vincent', 'old master li']);
 const rigsInUse = new Map(); // PlayerAvatar -> character code
 const nameHash = (s) => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
 

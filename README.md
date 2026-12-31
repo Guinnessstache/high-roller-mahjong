@@ -5,7 +5,7 @@
 
 **[Project website](https://guinnessstache.github.io/high-roller-mahjong/)** · [Quick start](#run-it-on-your-pc) · [Rules & scoring](#rules-and-scoring) · [Steam build](STEAM.md)
 
-![Seated view at the mahjong table](docs/img/seat.jpg)
+![View across the mahjong table](docs/img/seat.jpg)
 
 A 3D multiplayer **Hong Kong Mahjong** game. You sit at a rosewood mahjong table in a Macau-style casino, with red lanterns, slot banks, roulette, a bar and neon around you. Invite friends with a 5-letter table code, or fill the table with bots. Everyone can turn on a **webcam and mic**, and your face shows up over your seat.
 

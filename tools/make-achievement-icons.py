@@ -1,10 +1,11 @@
-# Generates Steam achievement icons (64x64: unlocked + locked) as mahjong tiles.
+# Generates Steam achievement icons (256x256: unlocked + locked) as mahjong tiles.
 #   python tools/make-achievement-icons.py   ->  steam/achievements/*.jpg
 # Needs Pillow and the Noto CJK fonts (Debian/Ubuntu: fonts-noto-cjk).
 import os
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageOps
 
 OUT = os.path.join(os.path.dirname(__file__), '..', 'steam', 'achievements')   # upload these to Steamworks
+UP = os.path.join(os.path.dirname(__file__), '..', 'steam', 'achievements_upload')   # same icons, named the way Steamworks' bulk upload lists them
 GAME = os.path.join(os.path.dirname(__file__), '..', 'public', 'img', 'ach')      # shown in-game (128px)
 FONT_BOLD = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
 FONT_SYMBOLS = '/usr/share/fonts/truetype/freefont/FreeSerifBold.ttf'
@@ -57,14 +58,16 @@ def locked(img):
     return ImageOps.colorize(g, (10, 10, 12), (150, 150, 158))
 
 os.makedirs(OUT, exist_ok=True)
+os.makedirs(UP, exist_ok=True)
 os.makedirs(GAME, exist_ok=True)
 sheet = Image.new('RGB', (10 * 136, 4 * 136), (30, 20, 12))
 for i, (aid, sym, tier) in enumerate(ICONS):
     big = chip(sym, tier)
-    on = big.resize((64, 64), Image.LANCZOS)
-    off = locked(big).resize((64, 64), Image.LANCZOS)
+    on = big.resize((256, 256), Image.LANCZOS)
+    off = locked(big).resize((256, 256), Image.LANCZOS)
     on.save(os.path.join(OUT, f'{aid}.jpg'), quality=95)
     off.save(os.path.join(OUT, f'{aid}_locked.jpg'), quality=95)
+    on.save(os.path.join(UP, f'{aid}_ACHIEVED.png')); off.save(os.path.join(UP, f'{aid}_UNACHIEVED.png'))
     big.resize((128, 128), Image.LANCZOS).save(os.path.join(GAME, f'{aid}.jpg'), quality=88)
     locked(big).resize((128, 128), Image.LANCZOS).save(os.path.join(GAME, f'{aid}_locked.jpg'), quality=88)
     x, y = (i % 10) * 136, (i // 10) * 2 * 136

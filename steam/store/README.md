@@ -1,5 +1,4 @@
-# Store art (to make)
+# Store art
 
-The Steam store images for Mahjong Night Live go here. Sizes Steamworks asks for are listed in
-`../STORE_PAGE.md` → Images. Best taken from the game running on a real graphics card at High
-quality (⚙ → Graphics → High), 1920×1080, with friends' webcams on for at least one screenshot.
+Images for the Mahjong Night Live Steam page. What goes where is in `../STORE_PAGE.md` → Images.
+To rebuild them, see `../../tools/store-art/README.md`.
